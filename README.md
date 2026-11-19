@@ -1,4 +1,4 @@
-# 🏝️ Castaways – Island Survival
+# Castaways – Island Survival
 
 > Turn-based survival game played from the terminal, written in C99.
 > Project for **[CT0665] Introduction to Computer Programming** – A.Y. 2026/2027.
