@@ -45,79 +45,79 @@ A **2 ore al giorno** sono circa **28 giorni di lavoro** (34 con il margine).
 
 ## Fase 1 – Strutture dati e nuova partita 🟢
 
-### Giorno 1 – Definire le strutture dati
-- [ ] **`Castaway`**: `id` (numero univoco), `health`, puntatore `next` al prossimo castaway.
+### ✅ Giorno 1 – Definire le strutture dati
+- [x] **`Castaway`**: `id` (numero univoco), `health`, puntatore `next` al prossimo castaway.
   > Consiglio: fare subito la **lista dinamica** (richiesta per Eccellente) invece di un array: costa poco di più e si evita di riscrivere tutto dopo.
-- [ ] **`Tile`** (casella della mappa): tipo di terreno (`char` o `enum`) e stato (nascosta / rivelata / visitata).
-- [ ] **`Game`** (stato della partita): giorno, Food, Water, Wood, Rope, i 3 oggetti chiave (Oil, Lens, Key), Fishing net e Cistern costruiti (sì/no), Spring scoperta (sì/no), la mappa `Tile map[9][9]`, la testa della lista dei castaway, il contatore `nextId` per i nomi, la combinazione del lucchetto.
-- [ ] Aggiungere le costanti: `MAP_SIZE 9`, `MAX_DAYS 30`, `MAX_STEPS 8`, …
+- [x] **`Tile`** (casella della mappa): tipo di terreno (`char` o `enum`) e stato (nascosta / rivelata / visitata).
+- [x] **`Game`** (stato della partita): giorno, Food, Water, Wood, Rope, i 3 oggetti chiave (Oil, Lens, Key), Fishing net e Cistern costruiti (sì/no), Spring scoperta (sì/no), la mappa `Tile map[9][9]`, la testa della lista dei castaway, il contatore `nextId` per i nomi, la combinazione del lucchetto.
+- [x] Aggiungere le costanti: `MAP_SIZE 9`, `MAX_DAYS 30`, `MAX_STEPS 8`, …
 
-### Giorno 2 – Funzioni della lista dei castaway
-- [ ] `addCastaway(game, health)`: crea un nodo con `malloc`, gli dà `id = nextId++`, lo aggiunge **in fondo** (serve l'ordine di arrivo per la fase Evening).
-- [ ] `removeCastaway(game, id)`: toglie un nodo dalla lista e fa `free`. Attenzione al caso "è il primo della lista".
-- [ ] `countCastaways(game)`: conta i nodi.
-- [ ] `findCastaway(game, id)`: restituisce il puntatore al castaway con quell'id, o `NULL`.
-- [ ] `freeTeam(game)`: libera tutta la lista a fine partita (niente memory leak).
-- [ ] Provare le funzioni con un piccolo test (aggiungo 4, ne tolgo 1, stampo).
+### ✅ Giorno 2 – Funzioni della lista dei castaway
+- [x] `addCastaway(game, health)`: crea un nodo con `malloc`, gli dà `id = nextId++`, lo aggiunge **in fondo** (serve l'ordine di arrivo per la fase Evening).
+- [x] `removeCastaway(game, id)`: toglie un nodo dalla lista e fa `free`. Attenzione al caso "è il primo della lista".
+- [x] `countCastaways(game)`: conta i nodi.
+- [x] `findCastaway(game, id)`: restituisce il puntatore al castaway con quell'id, o `NULL`.
+- [x] `freeTeam(game)`: libera tutta la lista a fine partita (niente memory leak).
+- [x] Provare le funzioni con un piccolo test (aggiungo 4, ne tolgo 1, stampo).
 
-### Giorno 3 – `newGame`
-- [ ] Crea una variabile `Game` e la inizializza usando `Settings` (castaway, salute, risorse).
-- [ ] Giorno = 1, nessun oggetto, nessuno strumento costruito.
-- [ ] Chiama la generazione della mappa (Fase 2).
-- [ ] Avvia il Camp Menu (Fase 3) e, quando la partita finisce, chiama `freeTeam`.
+### ✅ Giorno 3 – `newGame`
+- [x] Crea una variabile `Game` e la inizializza usando `Settings` (castaway, salute, risorse).
+- [x] Giorno = 1, nessun oggetto, nessuno strumento costruito.
+- [x] Chiama la generazione della mappa (Fase 2).
+- [x] Avvia il Camp Menu (Fase 3) e, quando la partita finisce, chiama `freeTeam`.
 
 ---
 
 ## Fase 2 – Mappa 🟢 *(§4.4)*
 
-### Giorno 4 – Generazione di base
-- [ ] Funzione `rollDie()` che restituisce un numero da 1 a 6 con `rand() % 6 + 1` (da riusare ovunque).
-- [ ] Tutte le caselle del bordo sono Beach.
-- [ ] Camp al centro, `[4][4]`, già visitato.
-- [ ] Caselle interne: dado → 1–2 Forest, 3 Swamp, 4 Hill, 5 Spring, 6 Path.
-- [ ] Tutte le caselle partono **nascoste** (tranne il Camp).
+### ✅ Giorno 4 – Generazione di base
+- [x] Funzione `rollDie()` che restituisce un numero da 1 a 6 con `rand() % 6 + 1` (da riusare ovunque).
+- [x] Tutte le caselle del bordo sono Beach.
+- [x] Camp al centro, `[4][4]`, già visitato.
+- [x] Caselle interne: dado → 1–2 Forest, 3 Swamp, 4 Hill, 5 Spring, 6 Path.
+- [x] Tutte le caselle partono **nascoste** (tranne il Camp).
 
-### Giorno 5 – Luoghi speciali sulla mappa
-- [ ] **Shipwreck** e **Lighthouse** su due caselle del bordo scelte a caso, **diverse** tra loro.
-- [ ] **Coral Cave** e **Jaguar's Den** su caselle interne a distanza **≥ 3** dal Camp.
+### ✅ Giorno 5 – Luoghi speciali sulla mappa
+- [x] **Shipwreck** e **Lighthouse** su due caselle del bordo scelte a caso, **diverse** tra loro.
+- [x] **Coral Cave** e **Jaguar's Den** su caselle interne a distanza **≥ 3** dal Camp.
   > Distanza in passi = `abs(riga - 4) + abs(col - 4)`.
-- [ ] Non sovrascrivere mai Camp o altri luoghi speciali: si ripete l'estrazione finché la casella è libera.
-- [ ] Se non c'è nessuna Spring, trasformare in Spring una casella interna libera a caso.
+- [x] Non sovrascrivere mai Camp o altri luoghi speciali: si ripete l'estrazione finché la casella è libera.
+- [x] Se non c'è nessuna Spring, trasformare in Spring una casella interna libera a caso.
 
-### Giorno 6 – Stampa della mappa
-- [ ] Intestazione: `Island map - Day X` (e durante la spedizione: passi, nome e salute del castaway).
-- [ ] Numeri di colonna e di riga.
-- [ ] Nascosta → `?`, rivelata → lettera minuscola, visitata → maiuscola (`toupper` di `<ctype.h>`). Path: `-` rivelato, `=` visitato.
-- [ ] `#` nella posizione del castaway in spedizione.
-- [ ] Legenda sotto la mappa.
-- [ ] Opzione "mostra tutto" (servirà per il cheat *Reveal map* e per fare debug).
+### ✅ Giorno 6 – Stampa della mappa
+- [x] Intestazione: `Island map - Day X` (e durante la spedizione: passi, nome e salute del castaway).
+- [x] Numeri di colonna e di riga.
+- [x] Nascosta → `?`, rivelata → lettera minuscola, visitata → maiuscola (`toupper` di `<ctype.h>`). Path: `-` rivelato, `=` visitato.
+- [x] `#` nella posizione del castaway in spedizione.
+- [x] Legenda sotto la mappa.
+- [x] Opzione "mostra tutto" (servirà per il cheat *Reveal map* e per fare debug).
 
 ---
 
 ## Fase 3 – Camp Menu e ciclo dei giorni 🟢 *(§4, §4.1)*
 
-### Giorno 7 – Camp Menu
-- [ ] Barra di stato: `Day 7 of 30 | Castaways alive: 4 | Food 6 | Water 3 | Wood 5 | Rope 1` e gli oggetti trovati.
-- [ ] Le 6 opzioni, lette con `readInt(…, 1, 6)`.
-- [ ] Le opzioni 1, 2, 3 passano alla fase Evening; le 4, 5, 6 no.
-- [ ] **Quit** *(§4.8)*: chiede conferma `[Yes/No]` e, se Yes, torna al Main Menu.
+### ✅ Giorno 7 – Camp Menu
+- [x] Barra di stato: `Day 7 of 30 | Castaways alive: 4 | Food 6 | Water 3 | Wood 5 | Rope 1` e gli oggetti trovati.
+- [x] Le 6 opzioni, lette con `readInt(…, 1, 6)`.
+- [x] Le opzioni 1, 2, 3 passano alla fase Evening; le 4, 5, 6 no.
+- [x] **Quit** *(§4.8)*: chiede conferma `[Yes/No]` e, se Yes, torna al Main Menu.
 
-### Giorno 8 – Fase Evening
-- [ ] In ordine di arrivo, ogni castaway consuma 1 Food e 1 Water; per ogni risorsa mancante perde 2 di salute.
-- [ ] Le risorse non scendono mai sotto 0.
-- [ ] I castaway a 0 di salute muoiono e vengono tolti dalla lista (con messaggio).
-- [ ] Effetti degli strumenti: Fishing net +1 Food, Cistern +1 Water.
-- [ ] Giorno + 1.
-- [ ] **Game over** se la squadra è vuota ("Nobody survived the island.") o se finisce il giorno 30 ("The hurricane season has arrived…") → si torna al Main Menu.
+### ✅ Giorno 8 – Fase Evening
+- [x] In ordine di arrivo, ogni castaway consuma 1 Food e 1 Water; per ogni risorsa mancante perde 2 di salute.
+- [x] Le risorse non scendono mai sotto 0.
+- [x] I castaway a 0 di salute muoiono e vengono tolti dalla lista (con messaggio).
+- [x] Effetti degli strumenti: Fishing net +1 Food, Cistern +1 Water.
+- [x] Giorno + 1.
+- [x] **Game over** se la squadra è vuota ("Nobody survived the island.") o se finisce il giorno 30 ("The hurricane season has arrived…") → si torna al Main Menu.
 
-### Giorno 9 – Gather e Rest *(§4.2)*
-- [ ] **Gather**: ogni castaway con salute ≥ 3 tira il dado (Tabella 1); +2 Water in più se è stata trovata una Spring.
-- [ ] **Rest**: ogni castaway +3 di salute, massimo 10.
-- [ ] Stampare cosa succede a ciascuno.
+### ✅ Giorno 9 – Gather e Rest *(§4.2)*
+- [x] **Gather**: ogni castaway con salute ≥ 3 tira il dado (Tabella 1); +2 Water in più se è stata trovata una Spring.
+- [x] **Rest**: ogni castaway +3 di salute, massimo 10.
+- [x] Stampare cosa succede a ciascuno.
 
-### Giorno 10 – Storehouse e Team, scelta del castaway
-- [ ] **Storehouse and Team**: salute di ogni castaway, risorse, oggetti e strumenti costruiti.
-- [ ] Funzione riutilizzabile `chooseCastaway(game, minHealth)`: mostra i castaway, fa scegliere per numero, rifiuta quelli con salute troppo bassa. Restituisce `NULL` se nessuno è valido (con messaggio).
+### ✅ Giorno 10 – Storehouse e Team, scelta del castaway
+- [x] **Storehouse and Team**: salute di ogni castaway, risorse, oggetti e strumenti costruiti.
+- [x] Funzione riutilizzabile `chooseCastaway(game, minHealth)`: mostra i castaway, fa scegliere per numero, rifiuta quelli con salute troppo bassa. Restituisce `NULL` se nessuno è valido (con messaggio).
   > Servirà per le spedizioni (salute ≥ 3) e per la Herbal infusion.
 
 ---
