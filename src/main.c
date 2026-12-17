@@ -18,6 +18,7 @@
 #define MAP_SIZE 9                /* the map is MAP_SIZE x MAP_SIZE */
 #define CAMP_POS 4                /* row and column of the camp */
 #define MAX_DAYS 30               /* the game ends after this day */
+#define MAX_STEPS 8               /* max steps of one expedition */
 
 #define HIDDEN 0                  /* tile states */
 #define REVEALED 1
@@ -111,6 +112,20 @@ void printMap(const Game *g, int posRow, int posCol, int showAll);
 void printStatus(const Game *g);
 void campMenu(Game *g);
 int  goOnExpedition(Game *g);
+void printExpeditionHeader(const Game *g, int steps, const Castaway *explorer);
+int  visitTile(Game *g, Castaway *explorer, int r, int c);
+int  repeatsEvent(const Game *g, char terrain);
+void hurt(Castaway *c, int amount);
+void eventBeach(Game *g, Castaway *explorer);
+void eventForest(Game *g, Castaway *explorer);
+void eventSwamp(Game *g, Castaway *explorer);
+void eventHill(Game *g, int r, int c);
+void eventSpring(Game *g);
+void eventPath(Game *g, int r, int c);
+void eventShipwreck(Game *g, Castaway *explorer);
+void eventCave(Game *g, Castaway *explorer);
+void eventDen(Game *g, Castaway *explorer);
+void eventLighthouse(Game *g, Castaway *explorer);
 int  gatherResources(Game *g);
 int  restTeam(Game *g);
 void showStorehouse(const Game *g);
@@ -749,17 +764,275 @@ void campMenu(Game *g)
 /* ---------- Camp actions (stubs: to do) ---------- */
 
 /* Day 11. Returns 1 if the day was used, 0 if the expedition did not start */
+/* A castaway explores the island for up to MAX_STEPS steps (Section 4.5).
+   Returns 1 if the day was used, 0 if nobody left */
 int goOnExpedition(Game *g)
 {
     Castaway *explorer;
+    char line[LINE_LEN];
+    char move;
+    int row = CAMP_POS;
+    int col = CAMP_POS;
+    int newRow, newCol;
+    int steps = 0;
 
     explorer = chooseCastaway(g, 3);
     if (explorer == NULL) {
         return 0;   /* nobody leaves: the day does not pass */
     }
-    printf("Castaway %d is ready to leave, but expeditions are not implemented yet.\n",
-           explorer->id);
-    return 0;
+
+    while (steps < MAX_STEPS) {
+        printf("\n");
+        printExpeditionHeader(g, steps, explorer);
+        printMap(g, row, col, 0);
+
+        printf("Choose a direction to march (w/a/s/d, r to return): ");
+        readLine(line, LINE_LEN);
+
+        if (strlen(line) != 1) {
+            printf("Invalid move. Use w, a, s, d or r.\n");
+            continue;
+        }
+        move = tolower(line[0]);
+
+        if (move == 'r') {
+            break;
+        }
+
+        newRow = row;
+        newCol = col;
+        switch (move) {
+            case 'w':
+                newRow--;
+                break;
+            case 's':
+                newRow++;
+                break;
+            case 'a':
+                newCol--;
+                break;
+            case 'd':
+                newCol++;
+                break;
+            default:
+                printf("Invalid move. Use w, a, s, d or r.\n");
+                continue;
+        }
+
+        if (newRow < 0 || newRow >= MAP_SIZE || newCol < 0 || newCol >= MAP_SIZE) {
+            printf("You cannot leave the island: the sea is all around.\n");
+            continue;
+        }
+
+        row = newRow;
+        col = newCol;
+        steps++;
+
+        if (!visitTile(g, explorer, row, col)) {
+            /* the explorer died: explorer has been freed, do not use it anymore */
+            printf("\nIsland map - Day %d | %d %s\n", g->day, steps, steps == 1 ? "step" : "steps");
+            printMap(g, -1, -1, 0);
+            printf("The expedition is over.\n");
+            return 1;
+        }
+    }
+
+    printf("\n");
+    printExpeditionHeader(g, steps, explorer);
+    printMap(g, -1, -1, 0);
+    printf("You return to the camp.\n");
+    return 1;
+}
+
+/* Prints "Island map - Day 1 | 3 steps | Castaway 1 (10 health)" */
+void printExpeditionHeader(const Game *g, int steps, const Castaway *explorer)
+{
+    printf("Island map - Day %d | %d %s | Castaway %d (%d health)\n",
+           g->day, steps, steps == 1 ? "step" : "steps", explorer->id, explorer->health);
+}
+
+/* What happens when the explorer enters tile (r, c).
+   Returns 1 if the explorer is still alive, 0 if they died (and were removed from the team) */
+int visitTile(Game *g, Castaway *explorer, int r, int c)
+{
+    Tile *tile = &g->map[r][c];
+    char terrain = tile->terrain;
+
+    if (terrain == T_CAMP) {
+        printf("You pass by the camp.\n");
+        return 1;
+    }
+
+    if (tile->state == VISITED && !repeatsEvent(g, terrain)) {
+        printf("You have already explored this place. Nothing new here.\n");
+        return 1;
+    }
+
+    tile->state = VISITED;
+
+    switch (terrain) {
+        case T_BEACH:
+            eventBeach(g, explorer);
+            break;
+        case T_FOREST:
+            eventForest(g, explorer);
+            break;
+        case T_SWAMP:
+            eventSwamp(g, explorer);
+            break;
+        case T_HILL:
+            eventHill(g, r, c);
+            break;
+        case T_SPRING:
+            eventSpring(g);
+            break;
+        case T_PATH:
+            eventPath(g, r, c);
+            break;
+        case T_SHIPWRECK:
+            eventShipwreck(g, explorer);
+            break;
+        case T_CAVE:
+            eventCave(g, explorer);
+            break;
+        case T_DEN:
+            eventDen(g, explorer);
+            break;
+        case T_LIGHTHOUSE:
+            eventLighthouse(g, explorer);
+            break;
+    }
+
+    if (explorer->health == 0) {
+        printf("Castaway %d did not survive the expedition.\n", explorer->id);
+        removeCastaway(g, explorer);
+        return 0;
+    }
+    return 1;
+}
+
+/* Returns 1 if a visited tile of this terrain still has an event:
+   special locations not completed yet, and the lighthouse */
+int repeatsEvent(const Game *g, char terrain)
+{
+    switch (terrain) {
+        case T_SHIPWRECK:
+            return !g->hasOil;
+        case T_CAVE:
+            return !g->hasLens;
+        case T_DEN:
+            return !g->hasKey;
+        case T_LIGHTHOUSE:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+/* Takes health from a castaway, never below 0 */
+void hurt(Castaway *c, int amount)
+{
+    c->health -= amount;
+    if (c->health < 0) {
+        c->health = 0;
+    }
+}
+
+/* ---------- Terrain events (to do: Days 13-19) ---------- */
+
+void eventBeach(Game *g, Castaway *explorer)
+{
+    (void)g;
+    (void)explorer;
+    printf("You walk on a Beach. (event: Day 15)\n");
+}
+
+void eventForest(Game *g, Castaway *explorer)
+{
+    (void)g;
+    (void)explorer;
+    printf("You enter a Forest. (event: Day 16)\n");
+}
+
+/* Swamp: on 1-2 leeches take 2 health, otherwise +1 Food */
+void eventSwamp(Game *g, Castaway *explorer)
+{
+    int roll = rollDie();
+
+    printf("You wade into a Swamp. A die is rolled: %d.\n", roll);
+    if (roll <= 2) {
+        hurt(explorer, 2);
+        printf("Leeches! Castaway %d loses 2 health (%d left).\n", explorer->id, explorer->health);
+    } else {
+        g->food += 1;
+        printf("You catch something to eat: +1 Food.\n");
+    }
+}
+
+/* Hill: the 8 tiles around (r, c) are revealed */
+void eventHill(Game *g, int r, int c)
+{
+    int dr, dc, nr, nc;
+
+    printf("You climb a Hill. From the top you can see the land around you.\n");
+
+    for (dr = -1; dr <= 1; dr++) {
+        for (dc = -1; dc <= 1; dc++) {
+            nr = r + dr;
+            nc = c + dc;
+            if (nr >= 0 && nr < MAP_SIZE && nc >= 0 && nc < MAP_SIZE
+                && g->map[nr][nc].state == HIDDEN) {
+                g->map[nr][nc].state = REVEALED;
+            }
+        }
+    }
+}
+
+/* Spring: +4 Water, and from now on gathering gives +2 Water */
+void eventSpring(Game *g)
+{
+    g->water += 4;
+    printf("You find a Spring of fresh water: +4 Water.\n");
+    if (!g->springFound) {
+        g->springFound = 1;
+        printf("From now on, gathering near the camp gives +2 Water.\n");
+    }
+}
+
+void eventPath(Game *g, int r, int c)
+{
+    (void)g;
+    (void)r;
+    (void)c;
+    printf("You visited a path. (event: Day 14)\n");
+}
+
+void eventShipwreck(Game *g, Castaway *explorer)
+{
+    (void)g;
+    (void)explorer;
+    printf("You reach the Shipwreck. (event: Day 17)\n");
+}
+
+void eventCave(Game *g, Castaway *explorer)
+{
+    (void)g;
+    (void)explorer;
+    printf("You enter the Coral Cave. (event: Day 18)\n");
+}
+
+void eventDen(Game *g, Castaway *explorer)
+{
+    (void)g;
+    (void)explorer;
+    printf("You approach the Jaguar's Den. (event: Day 17)\n");
+}
+
+void eventLighthouse(Game *g, Castaway *explorer)
+{
+    (void)g;
+    (void)explorer;
+    printf("You reach the Lighthouse. (event: Day 19)\n");
 }
 
 /* Each castaway with at least 3 health rolls a die (Table 1). Takes the whole day */
