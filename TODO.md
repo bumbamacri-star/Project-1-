@@ -124,24 +124,24 @@ A **2 ore al giorno** sono circa **28 giorni di lavoro** (34 con il margine).
 
 ## Fase 4 – Spedizioni ed eventi 🟢 *(§4.5)*
 
-### Giorno 11 – Movimento
-- [ ] Si sceglie un castaway con salute ≥ 3 (se non ce ne sono: messaggio e nessun giorno consumato).
-- [ ] Partenza dal Camp, massimo 8 passi.
-- [ ] Input `w a s d` per muoversi, `r` per tornare; qualsiasi altro input → errore, senza consumare il passo.
-- [ ] Non si può uscire dalla mappa (messaggio, passo non consumato).
-- [ ] Ristampare la mappa dopo ogni passo.
-- [ ] Alla fine dei passi o con `r`: "You return to the camp." e poi fase Evening.
+### ✅ Giorno 11 – Movimento
+- [x] Si sceglie un castaway con salute ≥ 3 (se non ce ne sono: messaggio e nessun giorno consumato).
+- [x] Partenza dal Camp, massimo 8 passi.
+- [x] Input `w a s d` per muoversi, `r` per tornare; qualsiasi altro input → errore, senza consumare il passo.
+- [x] Non si può uscire dalla mappa (messaggio, passo non consumato).
+- [x] Ristampare la mappa dopo ogni passo.
+- [x] Alla fine dei passi o con `r`: "You return to the camp." e poi fase Evening.
 
-### Giorno 12 – Visitare una casella
-- [ ] Funzione `visitTile(game, castaway, row, col)` che guarda il tipo di terreno e chiama l'evento giusto.
-- [ ] Una casella già visitata non fa niente (tranne luoghi speciali non completati e Lighthouse).
-- [ ] Dopo l'evento la casella diventa **visitata**.
-- [ ] Se il castaway arriva a 0 di salute: muore, viene tolto dalla lista e la spedizione finisce.
+### ✅ Giorno 12 – Visitare una casella
+- [x] Funzione `visitTile(game, castaway, row, col)` che guarda il tipo di terreno e chiama l'evento giusto.
+- [x] Una casella già visitata non fa niente (tranne luoghi speciali non completati e Lighthouse).
+- [x] Dopo l'evento la casella diventa **visitata**.
+- [x] Se il castaway arriva a 0 di salute: muore, viene tolto dalla lista e la spedizione finisce.
 
-### Giorno 13 – Swamp, Spring, Hill
-- [ ] **Swamp**: dado, 1–2 sanguisughe −2 salute, altrimenti +1 Food.
-- [ ] **Spring**: +4 Water e `springFound = 1`.
-- [ ] **Hill**: rivela le 8 caselle intorno (attenzione ai bordi). Un Path rivelato dalla collina **non** rivela la sua catena.
+### ✅ Giorno 13 – Swamp, Spring, Hill
+- [x] **Swamp**: dado, 1–2 sanguisughe −2 salute, altrimenti +1 Food.
+- [x] **Spring**: +4 Water e `springFound = 1`.
+- [x] **Hill**: rivela le 8 caselle intorno (attenzione ai bordi). Un Path rivelato dalla collina **non** rivela la sua catena.
 
 ### Giorno 14 – Path (rivelazione a catena)
 - [ ] Quando si visita un Path per la prima volta, si rivelano tutti i Path collegati in orizzontale/verticale, anche a catena.
