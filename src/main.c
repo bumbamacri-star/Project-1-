@@ -19,6 +19,10 @@
 #define CAMP_POS 4                /* row and column of the camp */
 #define MAX_DAYS 30               /* the game ends after this day */
 #define MAX_STEPS 8               /* max steps of one expedition */
+#define CAVE_MAX_NUMBER 500       /* the Coral Cave number is between 1 and this */
+#define CODE_LEN 4                /* digits of the lighthouse padlock */
+#define MAX_ATTEMPTS 8            /* attempts to open the padlock */
+#define WOOD_FOR_FIRE 10          /* Wood needed to light the lighthouse */
 
 #define HIDDEN 0                  /* tile states */
 #define REVEALED 1
@@ -80,8 +84,10 @@ typedef struct {
     Tile map[MAP_SIZE][MAP_SIZE];
     Castaway *team;            /* first castaway of the list, NULL if nobody is alive */
     int nextId;                /* number for the next new castaway */
-    int code[4];               /* lighthouse padlock combination */
+    int code[CODE_LEN];        /* lighthouse padlock combination */
     int codeGenerated;         /* 1 = code[] already generated */
+    int won;                   /* 1 = the lighthouse was relit: the game is won */
+    int backToCamp;            /* 1 = the expedition must end now (set by an event) */
 } Game;
 
 /* ---------- Prototypes ---------- */
@@ -90,6 +96,7 @@ void readLine(char buffer[], int size);
 int  readInt(const char prompt[], int min, int max);
 int  readYesNo(const char prompt[]);
 int  rollDie(void);
+int  flipCoin(void);
 void setDefaultSettings(Settings *s);
 void printMainMenu(int cheatsUnlocked);
 int  updateSos(int matched, char symbol);
@@ -116,16 +123,26 @@ void printExpeditionHeader(const Game *g, int steps, const Castaway *explorer);
 int  visitTile(Game *g, Castaway *explorer, int r, int c);
 int  repeatsEvent(const Game *g, char terrain);
 void hurt(Castaway *c, int amount);
+int  fight(Castaway *c, const char animal[], int fatalBlow, int damage);
 void eventBeach(Game *g, Castaway *explorer);
 void eventForest(Game *g, Castaway *explorer);
 void eventSwamp(Game *g, Castaway *explorer);
 void eventHill(Game *g, int r, int c);
 void eventSpring(Game *g);
 void eventPath(Game *g, int r, int c);
+void revealPath(Game *g, int r, int c, int seen[MAP_SIZE][MAP_SIZE]);
 void eventShipwreck(Game *g, Castaway *explorer);
+void checkAllItems(const Game *g);
 void eventCave(Game *g, Castaway *explorer);
+int  isTribonacci(int n, int a, int b, int c);
 void eventDen(Game *g, Castaway *explorer);
 void eventLighthouse(Game *g, Castaway *explorer);
+int  canEnterLighthouse(const Game *g);
+void generateCode(Game *g);
+void readCombination(int guess[]);
+void scoreGuess(const int code[], const int guess[], int *exact, int *misplaced);
+int  playPadlock(const Game *g);
+void printVictory(const Game *g);
 int  gatherResources(Game *g);
 int  restTeam(Game *g);
 void showStorehouse(const Game *g);
@@ -154,8 +171,9 @@ void readLine(char buffer[], int size)
     int c;
 
     if (fgets(buffer, size, stdin) == NULL) {
-        buffer[0] = '\0';
-        return;
+        /* end of input (Ctrl+D): without this, every "ask again" loop would never end */
+        printf("\nNo more input. Goodbye!\n");
+        exit(0);
     }
 
     while (buffer[i] != '\n' && buffer[i] != '\0') {
@@ -218,6 +236,12 @@ int readYesNo(const char prompt[])
 int rollDie(void)
 {
     return rand() % 6 + 1;
+}
+
+/* Flips a coin: returns 1 for heads, 0 for tails */
+int flipCoin(void)
+{
+    return rand() % 2;
 }
 
 /* ---------- Settings ---------- */
@@ -358,6 +382,8 @@ void newGame(const Settings *s)
     g.team = NULL;
     g.nextId = 1;
     g.codeGenerated = 0;
+    g.won = 0;
+    g.backToCamp = 0;
 
     for (i = 0; i < s->castaways; i++) {
         if (addCastaway(&g, s->health) == NULL) {
@@ -714,6 +740,7 @@ void printStatus(const Game *g)
 /* Main loop of the game: shows the Camp Menu until the game ends or the player quits */
 void campMenu(Game *g)
 {
+    char line[LINE_LEN];
     int choice;
     int dayUsed;
 
@@ -755,6 +782,12 @@ void campMenu(Game *g)
                 break;
         }
 
+        if (g->won) {
+            printf("Press Enter to go back to the Main Menu...");
+            readLine(line, LINE_LEN);
+            return;   /* victory: no evening, the game is over */
+        }
+
         if (dayUsed && !eveningPhase(g)) {
             return;   /* game over */
         }
@@ -780,6 +813,7 @@ int goOnExpedition(Game *g)
     if (explorer == NULL) {
         return 0;   /* nobody leaves: the day does not pass */
     }
+    g->backToCamp = 0;
 
     while (steps < MAX_STEPS) {
         printf("\n");
@@ -834,6 +868,13 @@ int goOnExpedition(Game *g)
             printMap(g, -1, -1, 0);
             printf("The expedition is over.\n");
             return 1;
+        }
+
+        if (g->won) {
+            return 1;   /* the lighthouse is relit: nothing else to do */
+        }
+        if (g->backToCamp) {
+            break;      /* an event sent the castaway back to camp */
         }
     }
 
@@ -938,20 +979,126 @@ void hurt(Castaway *c, int amount)
     }
 }
 
-/* ---------- Terrain events (to do: Days 13-19) ---------- */
-
-void eventBeach(Game *g, Castaway *explorer)
+/* Combat: a die is rolled until it beats fatalBlow (animal defeated)
+   or the castaway reaches 0 health. Returns 1 if the castaway wins, 0 if they die */
+int fight(Castaway *c, const char animal[], int fatalBlow, int damage)
 {
-    (void)g;
-    (void)explorer;
-    printf("You walk on a Beach. (event: Day 15)\n");
+    int roll;
+
+    while (1) {
+        roll = rollDie();
+        printf("A die is rolled for the attack. Result: %d.\n", roll);
+
+        if (roll > fatalBlow) {
+            printf("The %s is defeated (%d > %d).\n", animal, roll, fatalBlow);
+            return 1;
+        }
+
+        printf("Attack not sufficient (%d not greater than Fatal Blow = %d).\n", roll, fatalBlow);
+        hurt(c, damage);
+        printf("The %s deals %d damage. The castaway is left with %d health points.\n",
+               animal, damage, c->health);
+
+        if (c->health == 0) {
+            return 0;
+        }
+    }
 }
 
+/* ---------- Terrain events (to do: Days 16-19) ---------- */
+
+/* Beach: one of the events of Table 4 */
+void eventBeach(Game *g, Castaway *explorer)
+{
+    int roll = rollDie();
+    int damage;
+    Castaway *survivor;
+
+    printf("You walk on a Beach. A die is rolled: %d.\n", roll);
+
+    switch (roll) {
+        case 1:
+            printf("Shells and sand. Nothing useful here.\n");
+            break;
+        case 2:
+            g->food += 2;
+            printf("Crabs! You catch them: +2 Food.\n");
+            break;
+        case 3:
+            g->wood += 2;
+            printf("Driftwood on the shore: +2 Wood.\n");
+            break;
+        case 4:
+            g->rope += 1;
+            g->food += 1;
+            printf("A floating barrel! Inside: +1 Rope, +1 Food.\n");
+            break;
+        case 5:
+            damage = rollDie();
+            hurt(explorer, damage);
+            printf("Sharp rocks! Castaway %d loses %d health (%d left).\n",
+                   explorer->id, damage, explorer->health);
+            break;
+        case 6:
+            survivor = addCastaway(g, 6);
+            if (survivor == NULL) {
+                printf("You hear someone calling, but you cannot reach them.\n");
+            } else {
+                printf("Another survivor! Castaway %d joins the team with %d health.\n",
+                       survivor->id, survivor->health);
+            }
+            break;
+    }
+}
+
+/* Forest: one of the events of Table 5 */
 void eventForest(Game *g, Castaway *explorer)
 {
-    (void)g;
-    (void)explorer;
-    printf("You enter a Forest. (event: Day 16)\n");
+    int roll = rollDie();
+
+    printf("You enter a Forest. A die is rolled: %d.\n", roll);
+
+    switch (roll) {
+        case 1:
+            g->food += 2;
+            printf("Fruit trees! +2 Food.\n");
+            break;
+        case 2:
+            g->wood += 3;
+            printf("Fallen logs: +3 Wood.\n");
+            break;
+        case 3:
+            printf("Thieving monkeys! A coin is flipped... ");
+            if (flipCoin()) {
+                printf("heads: the monkeys run away.\n");
+            } else {
+                g->food -= 2;
+                if (g->food < 0) {
+                    g->food = 0;
+                }
+                printf("tails: they steal 2 Food from the storehouse (%d left).\n", g->food);
+            }
+            break;
+        case 4:
+            printf("The castaway meets a Wild Boar!\n");
+            if (fight(explorer, "Wild Boar", 3, 2)) {
+                g->food += 4;
+                printf("You get +4 Food.\n");
+            }
+            break;
+        case 5:
+            printf("The castaway meets a Snake!\n");
+            if (fight(explorer, "Snake", 3, 3)) {
+                g->wood += 1;
+                printf("You get +1 Wood.\n");
+            }
+            break;
+        case 6:
+            hurt(explorer, 2);
+            printf("Thorny brambles! Castaway %d loses 2 health (%d left).\n",
+                   explorer->id, explorer->health);
+            break;
+    }
 }
 
 /* Swamp: on 1-2 leeches take 2 health, otherwise +1 Food */
@@ -999,40 +1146,268 @@ void eventSpring(Game *g)
     }
 }
 
+/* Path: every Path tile connected to (r, c) is revealed, also in a chain */
 void eventPath(Game *g, int r, int c)
 {
-    (void)g;
-    (void)r;
-    (void)c;
-    printf("You visited a path. (event: Day 14)\n");
+    int seen[MAP_SIZE][MAP_SIZE] = {{0}};   /* 1 = already reached by revealPath */
+
+    printf("You visited a path. The route is revealed to you.\n");
+    seen[r][c] = 1;
+    revealPath(g, r, c, seen);
 }
 
+/* Recursive: reveals the Path tiles next to (r, c), then does the same from each of them */
+void revealPath(Game *g, int r, int c, int seen[MAP_SIZE][MAP_SIZE])
+{
+    int dr[4] = {-1, 1, 0, 0};   /* up, down, left, right */
+    int dc[4] = {0, 0, -1, 1};
+    int i, nr, nc;
+
+    for (i = 0; i < 4; i++) {
+        nr = r + dr[i];
+        nc = c + dc[i];
+
+        if (nr < 0 || nr >= MAP_SIZE || nc < 0 || nc >= MAP_SIZE) {
+            continue;   /* outside the map */
+        }
+        if (g->map[nr][nc].terrain != T_PATH || seen[nr][nc]) {
+            continue;   /* not a path, or already reached */
+        }
+
+        seen[nr][nc] = 1;
+        if (g->map[nr][nc].state == HIDDEN) {
+            g->map[nr][nc].state = REVEALED;
+        }
+        revealPath(g, nr, nc, seen);
+    }
+}
+
+/* Shipwreck: the hull deals 2 damage; if the castaway survives, Lamp Oil and +3 Wood */
 void eventShipwreck(Game *g, Castaway *explorer)
 {
-    (void)g;
-    (void)explorer;
-    printf("You reach the Shipwreck. (event: Day 17)\n");
+    printf("You reach the Shipwreck. The unstable hull creaks under your feet...\n");
+    hurt(explorer, 2);
+    printf("Castaway %d is hurt by the hull: -2 health (%d left).\n",
+           explorer->id, explorer->health);
+
+    if (explorer->health > 0) {
+        g->hasOil = 1;
+        g->wood += 3;
+        printf("Among the wreckage you find the LAMP OIL and +3 Wood!\n");
+        checkAllItems(g);
+    }
 }
 
+/* Shows a message when the three key items have all been found */
+void checkAllItems(const Game *g)
+{
+    if (g->hasOil && g->hasLens && g->hasKey) {
+        printf("You have everything you need to relight the lighthouse!\n");
+    }
+}
+
+/* Coral Cave: the player must say if a random number is a Tribonacci number */
 void eventCave(Game *g, Castaway *explorer)
 {
-    (void)g;
-    (void)explorer;
-    printf("You enter the Coral Cave. (event: Day 18)\n");
+    int number = rand() % CAVE_MAX_NUMBER + 1;   /* from 1 to 500 */
+    int answer;
+    int correct;
+
+    printf("You enter the Coral Cave. An inscription on the wall reads:\n");
+    printf("  \"Does %d belong to the Tribonacci sequence 0, 0, 1, 1, 2, 4, 7, 13, 24, ...?\"\n",
+           number);
+
+    answer = readYesNo("Your answer [Yes/No]: ");
+    correct = isTribonacci(number, 0, 0, 1);
+
+    if (answer == correct) {
+        g->hasLens = 1;
+        printf("Correct! A hidden niche opens: you take the LIGHTHOUSE LENS!\n");
+        checkAllItems(g);
+    } else {
+        hurt(explorer, 3);
+        printf("Wrong! %d %s a Tribonacci number.\n", number, correct ? "is" : "is not");
+        printf("The cave partially collapses: Castaway %d loses 3 health (%d left).\n",
+               explorer->id, explorer->health);
+        printf("You will have to try again on a later visit.\n");
+    }
 }
 
+/* Recursive: returns 1 if n is in the Tribonacci sequence, 0 otherwise.
+   a, b, c are three consecutive terms: start with isTribonacci(n, 0, 0, 1) */
+int isTribonacci(int n, int a, int b, int c)
+{
+    if (c == n) {
+        return 1;   /* found */
+    }
+    if (c > n) {
+        return 0;   /* gone past n: it is not in the sequence */
+    }
+    return isTribonacci(n, b, c, a + b + c);   /* move one term forward */
+}
+
+/* Jaguar's Den: combat with Fatal Blow 4 and Damage 4; winning gives the Key and +4 Food */
 void eventDen(Game *g, Castaway *explorer)
 {
-    (void)g;
-    (void)explorer;
-    printf("You approach the Jaguar's Den. (event: Day 17)\n");
+    printf("You approach the Jaguar's Den. The jaguar guards the Lighthouse Key and attacks!\n");
+
+    if (fight(explorer, "Jaguar", 4, 4)) {
+        g->hasKey = 1;
+        g->food += 4;
+        printf("You take the LIGHTHOUSE KEY and +4 Food!\n");
+        checkAllItems(g);
+    }
 }
 
+/* Lighthouse: with the 3 key items and enough Wood, the final mission starts (Section 4.7) */
 void eventLighthouse(Game *g, Castaway *explorer)
 {
-    (void)g;
-    (void)explorer;
-    printf("You reach the Lighthouse. (event: Day 19)\n");
+    printf("Castaway %d reaches the old Lighthouse.\n", explorer->id);
+
+    if (!canEnterLighthouse(g)) {
+        printf("Something is still missing to access this place.\n");
+        if (!g->hasOil)  printf("  - the Lamp Oil\n");
+        if (!g->hasLens) printf("  - the Lighthouse Lens\n");
+        if (!g->hasKey)  printf("  - the Lighthouse Key\n");
+        if (g->wood < WOOD_FOR_FIRE) {
+            printf("  - Wood for the fire (%d of %d)\n", g->wood, WOOD_FOR_FIRE);
+        }
+        return;   /* the expedition goes on normally */
+    }
+
+    if (!g->codeGenerated) {
+        generateCode(g);
+    }
+
+    printf("The lamp mechanism is blocked by an old combination padlock.\n");
+    if (playPadlock(g)) {
+        g->won = 1;
+        printVictory(g);
+    } else {
+        g->wood -= WOOD_FOR_FIRE;
+        printf("\nThe attempts are over. The padlock stays closed and the %d Wood\n", WOOD_FOR_FIRE);
+        printf("prepared for the fire are consumed in vain (%d Wood left).\n", g->wood);
+        printf("You can try again on a later day: the combination will be the same.\n");
+        g->backToCamp = 1;
+    }
+}
+
+/* Final screen: the day reached and the castaways who survived */
+void printVictory(const Game *g)
+{
+    Castaway *cur;
+
+    printf("\nThe padlock clicks open. You pour the Lamp Oil, mount the Lens and light the fire.\n");
+    printf("The lighthouse shines again over the sea... and a passing ship spots the signal!\n\n");
+    printf("*******************************************\n");
+    printf("  You have been rescued! Congratulations, you won!\n");
+    printf("*******************************************\n");
+    printf("Day reached: %d of %d\n", g->day, MAX_DAYS);
+    printf("Surviving castaways (%d):\n", countCastaways(g));
+    for (cur = g->team; cur != NULL; cur = cur->next) {
+        printf("  Castaway %d (%d health)\n", cur->id, cur->health);
+    }
+    printf("\n");
+}
+
+/* Returns 1 if the team owns the 3 key items and at least WOOD_FOR_FIRE Wood */
+int canEnterLighthouse(const Game *g)
+{
+    return g->hasOil && g->hasLens && g->hasKey && g->wood >= WOOD_FOR_FIRE;
+}
+
+/* Creates the secret combination: CODE_LEN digits from 1 to 9 (repeats allowed).
+   It is created only once per game, so later attempts use the same code */
+void generateCode(Game *g)
+{
+    int i;
+
+    for (i = 0; i < CODE_LEN; i++) {
+        g->code[i] = rand() % 9 + 1;
+    }
+    g->codeGenerated = 1;
+}
+
+/* Reads CODE_LEN digits from 1 to 9 (with or without spaces), asking again until valid */
+void readCombination(int guess[])
+{
+    char line[LINE_LEN];
+    int i, count, valid;
+
+    while (1) {
+        printf("Enter a combination of %d digits between 1 and 9: ", CODE_LEN);
+        readLine(line, LINE_LEN);
+
+        count = 0;
+        valid = 1;
+        for (i = 0; line[i] != '\0' && valid; i++) {
+            if (line[i] == ' ') {
+                continue;
+            }
+            if (line[i] >= '1' && line[i] <= '9' && count < CODE_LEN) {
+                guess[count] = line[i] - '0';
+                count++;
+            } else {
+                valid = 0;
+            }
+        }
+
+        if (valid && count == CODE_LEN) {
+            return;
+        }
+        printf("Invalid combination. Example: 4 1 2 6\n");
+    }
+}
+
+/* Counts the digits in the right position (exact) and the right digits
+   in the wrong position (misplaced). Each digit is counted only once */
+void scoreGuess(const int code[], const int guess[], int *exact, int *misplaced)
+{
+    int codeLeft[10] = {0};    /* how many times each digit is left in the code */
+    int guessLeft[10] = {0};   /* how many times each digit is left in the guess */
+    int i, d;
+
+    *exact = 0;
+    *misplaced = 0;
+
+    for (i = 0; i < CODE_LEN; i++) {
+        if (guess[i] == code[i]) {
+            (*exact)++;
+        } else {
+            codeLeft[code[i]]++;
+            guessLeft[guess[i]]++;
+        }
+    }
+
+    for (d = 1; d <= 9; d++) {
+        if (codeLeft[d] < guessLeft[d]) {
+            *misplaced += codeLeft[d];
+        } else {
+            *misplaced += guessLeft[d];
+        }
+    }
+}
+
+/* The Mastermind padlock: MAX_ATTEMPTS attempts. Returns 1 if opened, 0 if not */
+int playPadlock(const Game *g)
+{
+    int guess[CODE_LEN];
+    int attempt, exact, misplaced;
+
+    for (attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        printf("\nAttempt %d of %d\n", attempt, MAX_ATTEMPTS);
+        readCombination(guess);
+        scoreGuess(g->code, guess, &exact, &misplaced);
+
+        printf("Correct digits in the right position: %d\n", exact);
+        printf("Correct digits in the wrong position: %d\n", misplaced);
+
+        if (exact == CODE_LEN) {
+            return 1;
+        }
+        printf("The mechanism creaks but does not unlock.\n");
+    }
+    return 0;
 }
 
 /* Each castaway with at least 3 health rolls a die (Table 1). Takes the whole day */
