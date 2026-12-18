@@ -143,50 +143,50 @@ A **2 ore al giorno** sono circa **28 giorni di lavoro** (34 con il margine).
 - [x] **Spring**: +4 Water e `springFound = 1`.
 - [x] **Hill**: rivela le 8 caselle intorno (attenzione ai bordi). Un Path rivelato dalla collina **non** rivela la sua catena.
 
-### Giorno 14 – Path (rivelazione a catena)
-- [ ] Quando si visita un Path per la prima volta, si rivelano tutti i Path collegati in orizzontale/verticale, anche a catena.
-- [ ] Soluzione consigliata: funzione **ricorsiva** `revealPath(r, c)` che rivela la casella e richiama sé stessa sui 4 vicini che sono Path e non ancora rivelati.
-- [ ] Le caselle rivelate restano "rivelate", non "visitate": il loro evento avverrà quando ci si cammina sopra.
+### ✅ Giorno 14 – Path (rivelazione a catena)
+- [x] Quando si visita un Path per la prima volta, si rivelano tutti i Path collegati in orizzontale/verticale, anche a catena.
+- [x] Soluzione consigliata: funzione **ricorsiva** `revealPath(r, c)` che rivela la casella e richiama sé stessa sui 4 vicini che sono Path e non ancora rivelati.
+- [x] Le caselle rivelate restano "rivelate", non "visitate": il loro evento avverrà quando ci si cammina sopra.
 
-### Giorno 15 – Combattimento e Beach
-- [ ] Funzione generica `fight(castaway, nome, fatalBlow, damage)`: tira il dado finché o il dado > Fatal Blow (vittoria) o il castaway muore. Stampa ogni tiro come nell'esempio della specifica. Restituisce vittoria/sconfitta.
-- [ ] **Beach** (Tabella 4): Shells, Crabs +2 Food, Driftwood +2 Wood, Barrel +1 Rope +1 Food, Sharp rocks −(dado) salute, Another survivor → `addCastaway` con 6 di salute.
+### ✅ Giorno 15 – Combattimento e Beach
+- [x] Funzione generica `fight(castaway, nome, fatalBlow, damage)`: tira il dado finché o il dado > Fatal Blow (vittoria) o il castaway muore. Stampa ogni tiro come nell'esempio della specifica. Restituisce vittoria/sconfitta.
+- [x] **Beach** (Tabella 4): Shells, Crabs +2 Food, Driftwood +2 Wood, Barrel +1 Rope +1 Food, Sharp rocks −(dado) salute, Another survivor → `addCastaway` con 6 di salute.
 
-### Giorno 16 – Forest
-- [ ] **Forest** (Tabella 5): Fruit trees +2 Food, Fallen logs +3 Wood, Monkeys (moneta: scappano oppure −2 Food), Wild boar (combattimento 3/2, +4 Food), Snake (combattimento 3/3, +1 Wood), Thorny brambles −2 salute.
-- [ ] Testare tutti gli eventi con un seed fisso.
+### ✅ Giorno 16 – Forest
+- [x] **Forest** (Tabella 5): Fruit trees +2 Food, Fallen logs +3 Wood, Monkeys (moneta: scappano oppure −2 Food), Wild boar (combattimento 3/2, +4 Food), Snake (combattimento 3/3, +1 Wood), Thorny brambles −2 salute.
+- [x] Testare tutti gli eventi con un seed fisso.
 
 ---
 
 ## Fase 5 – Luoghi speciali *(§4.6)*
 
-### Giorno 17 – Shipwreck e Jaguar's Den 🟢
-- [ ] **Shipwreck**: −2 salute; se sopravvive, Lamp Oil + 3 Wood.
-- [ ] **Jaguar's Den**: `fight` con Fatal Blow 4 e Damage 4; se vince, Lighthouse Key + 4 Food.
-- [ ] Finché non è completato, il luogo ripete la sfida a ogni visita.
-- [ ] Quando si hanno tutti e 3 gli oggetti: "You have everything you need to relight the lighthouse!"
+### ✅ Giorno 17 – Shipwreck e Jaguar's Den 🟢
+- [x] **Shipwreck**: −2 salute; se sopravvive, Lamp Oil + 3 Wood.
+- [x] **Jaguar's Den**: `fight` con Fatal Blow 4 e Damage 4; se vince, Lighthouse Key + 4 Food.
+- [x] Finché non è completato, il luogo ripete la sfida a ogni visita.
+- [x] Quando si hanno tutti e 3 gli oggetti: "You have everything you need to relight the lighthouse!"
 
-### Giorno 18 – Coral Cave 🟡🔵
-- [ ] Numero casuale tra 1 e 500.
-- [ ] Funzione **ricorsiva** `isTribonacci(n, a, b, c)` che controlla se `n` è nella sequenza 0, 0, 1, 1, 2, 4, 7, 13, … (ricorsiva = requisito Eccellente).
-- [ ] Domanda `[Yes/No]` con controllo dell'input.
-- [ ] Risposta giusta → Lighthouse Lens. Sbagliata → −3 salute e si riproverà con un altro numero.
+### ✅ Giorno 18 – Coral Cave 🟡🔵
+- [x] Numero casuale tra 1 e 500.
+- [x] Funzione **ricorsiva** `isTribonacci(n, a, b, c)` che controlla se `n` è nella sequenza 0, 0, 1, 1, 2, 4, 7, 13, … (ricorsiva = requisito Eccellente).
+- [x] Domanda `[Yes/No]` con controllo dell'input.
+- [x] Risposta giusta → Lighthouse Lens. Sbagliata → −3 salute e si riproverà con un altro numero.
 
 ---
 
 ## Fase 6 – Missione finale 🟢 *(§4.7)*
 
-### Giorno 19 – Accesso al faro e lucchetto
-- [ ] Sulla casella Lighthouse: servono i 3 oggetti e almeno 10 Wood, altrimenti "Something is still missing…" e la spedizione continua.
-- [ ] Combinazione segreta di 4 cifre da 1 a 9, generata **una volta sola** e salvata in `Game` (resta uguale tra un tentativo e l'altro).
-- [ ] 8 tentativi; lettura di 4 cifre con controllo dell'input.
-- [ ] Contare cifre giuste al posto giusto e cifre giuste al posto sbagliato.
+### ✅ Giorno 19 – Accesso al faro e lucchetto
+- [x] Sulla casella Lighthouse: servono i 3 oggetti e almeno 10 Wood, altrimenti "Something is still missing…" e la spedizione continua.
+- [x] Combinazione segreta di 4 cifre da 1 a 9, generata **una volta sola** e salvata in `Game` (resta uguale tra un tentativo e l'altro).
+- [x] 8 tentativi; lettura di 4 cifre con controllo dell'input.
+- [x] Contare cifre giuste al posto giusto e cifre giuste al posto sbagliato.
   > Attenzione alle **cifre ripetute**: prima si contano i giusti al posto giusto, poi per gli altri si usano dei contatori per cifra (1–9), così una cifra non viene contata due volte.
 
-### Giorno 20 – Vittoria e sconfitta
-- [ ] Vittoria: "You have been rescued!…", con il giorno raggiunto e i castaway sopravvissuti, poi ritorno al Main Menu.
-- [ ] Tentativi finiti: −10 Wood, ritorno al camp, si potrà riprovare un altro giorno.
-- [ ] Verificare che a ogni fine partita (vittoria, game over, quit) la memoria venga liberata.
+### ✅ Giorno 20 – Vittoria e sconfitta
+- [x] Vittoria: "You have been rescued!…", con il giorno raggiunto e i castaway sopravvissuti, poi ritorno al Main Menu.
+- [x] Tentativi finiti: −10 Wood, ritorno al camp, si potrà riprovare un altro giorno.
+- [x] Verificare che a ogni fine partita (vittoria, game over, quit) la memoria venga liberata.
 
 ---
 
